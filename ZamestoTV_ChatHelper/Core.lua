@@ -74,6 +74,13 @@ ns.defaults = {
         hidden = {},
         builtinChannels = true,   -- buttons for 1 General, 2 Trade, 3 Defense ...
         channelMode = "MENU",     -- MENU = one "Channels" button with a menu, BUTTONS = numbered buttons
+        toolsMode = "WITH",       -- functional buttons: WITH the channel buttons / OFF / SEPARATE group
+        tools = {                 -- the separate group of functional buttons
+            side = "NONE",        -- NONE (free-floating) / TOP / BOTTOM / LEFT / RIGHT of the chatbox
+            x = 0, y = 0,         -- offset while docked
+            horizontal = true, perLine = 8,
+            pos = { point = "CENTER", rel = "CENTER", x = 10, y = 120 },
+        },
     },
     chat = {
         timestamps = "DEFAULT",
@@ -87,7 +94,7 @@ ns.defaults = {
         font = "DEFAULT",
         keywords = { enabled = false, text = "", name = true, sound = true, color = { 1, 0.82, 0 } },
     },
-    automation = { acceptBN = false, acceptFriends = false },   -- accept group invites from friends
+    automation = { acceptBN = false, acceptFriends = false, acceptListed = false, list = "", learn = false, learnAfter = 3 },   -- accept group invites from friends
     language = "en",              -- en / ru / de
     key = { enabled = true },
     spam = { enabled = true, text = "", words = {}, dedupe = false, dedupeSeconds = 15, whitelist = true },

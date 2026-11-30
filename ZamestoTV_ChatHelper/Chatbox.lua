@@ -40,10 +40,20 @@ end
 ---------------------------------------------------------------------------
 -- Geometry: wraps ChatFrame1 (+ its tab strip) and makes room for a docked bar
 ---------------------------------------------------------------------------
-function Box:DockSide()
+-- which = "main" (channel buttons) or "tools" (the separate group of functional buttons)
+function Box:DockSideFor(which)
     local o = ns.db and ns.db.chatbox
-    if o and o.enabled and o.dock and o.dock ~= "NONE" and _G.ChatFrame1 then return o.dock end
+    if not (o and o.enabled and _G.ChatFrame1) then return nil end
+    if which == "tools" then
+        local bar = ns.db.bar
+        local side = bar.tools and bar.tools.side
+        if (bar.toolsMode == "SEPARATE") and side and side ~= "NONE" then return side end
+        return nil
+    end
+    if o.dock and o.dock ~= "NONE" then return o.dock end
 end
+
+function Box:DockSide() return self:DockSideFor("main") end
 
 -- Width of Blizzard's own button column (left of the chat), when it is visible.
 local function SideButtonsWidth()
@@ -85,17 +95,23 @@ end
 
 function Box:UpdateDock()
     if not self.frame then return end
-    local side = self:DockSide()
-    local bar = ns.Bar and ns.Bar.frame
     local e = { self:LeftBase(), 0, 0, 0 } -- left, top, right, bottom extension
-    if side and bar and ns.db.bar.visible then
-        local k = bar:GetEffectiveScale() / self.frame:GetEffectiveScale()
-        local w, h = bar:GetWidth() * k, bar:GetHeight() * k
-        if side == "BOTTOM" then e[4] = EDIT_ROW + h
-        elseif side == "TOP" then e[2] = h
-        elseif side == "LEFT" then e[1] = self:LeftBase() + w + (self:RailWidth() > 0 and 0 or SideButtonsWidth())
-        elseif side == "RIGHT" then e[3] = w end
+    local acc = { LEFT = 0, TOP = 0, RIGHT = 0, BOTTOM = 0 } -- thickness of the bars docked on each side
+    if ns.Bar and ns.db.bar.visible then
+        for _, it in ipairs({ { "main", ns.Bar.frame }, { "tools", ns.Bar.toolsFrame } }) do
+            local which, bar = it[1], it[2]
+            local side = self:DockSideFor(which)
+            if side and bar then
+                local k = bar:GetEffectiveScale() / self.frame:GetEffectiveScale()
+                local th = (side == "TOP" or side == "BOTTOM") and bar:GetHeight() * k or bar:GetWidth() * k
+                acc[side] = acc[side] + th + (acc[side] > 0 and 2 or 0)
+            end
+        end
     end
+    if acc.BOTTOM > 0 then e[4] = EDIT_ROW + acc.BOTTOM end
+    if acc.TOP > 0 then e[2] = acc.TOP end
+    if acc.RIGHT > 0 then e[3] = acc.RIGHT end
+    if acc.LEFT > 0 then e[1] = self:LeftBase() + acc.LEFT + (self:RailWidth() > 0 and 0 or SideButtonsWidth()) end
     self.ext = e
     self:Anchor()
     if self.st and self.frame:IsShown() then self:Paint() end
@@ -109,24 +125,36 @@ function Box:DockSpace()
     return (cf:GetWidth() or 0) * k, (cf:GetHeight() or 0) * k
 end
 
-function Box:AnchorBar(bar)
+function Box:AnchorBar(bar, which)
+    which = which or ((ns.Bar and bar == ns.Bar.toolsFrame) and "tools" or "main")
     local cf, o = _G.ChatFrame1, ns.db.chatbox
-    local side = self:DockSide()
+    local side = self:DockSideFor(which)
     if not cf or not side then return false end
     local top = (o.includeTabs and _G.GeneralDockManager) or cf
     local pad = o.padding
     local u = self.frame:GetEffectiveScale() / bar:GetEffectiveScale()
-    local ox, oy = (o.dockX or 0) * u, (o.dockY or 0) * u   -- user offset (drag or sliders)
+    local store = (which == "tools") and ns.db.bar.tools or o
+    local ox, oy = ((which == "tools") and (store.x or 0) or (store.dockX or 0)) * u,
+                   ((which == "tools") and (store.y or 0) or (store.dockY or 0)) * u   -- user offset (drag or sliders)
+
+    -- when both groups sit on the same side the functional group goes outside the channel group
+    local out = 0
+    if which == "tools" and self:DockSideFor("main") == side and ns.Bar and ns.Bar.frame then
+        local m = ns.Bar.frame
+        local thick = (side == "TOP" or side == "BOTTOM") and m:GetHeight() or m:GetWidth()
+        out = (thick + 2) * (m:GetEffectiveScale() / bar:GetEffectiveScale())
+    end
+
     bar:ClearAllPoints()
     if side == "BOTTOM" then
-        bar:SetPoint("TOPLEFT", cf, "BOTTOMLEFT", ox, -(pad + EDIT_ROW) * u + oy)
+        bar:SetPoint("TOPLEFT", cf, "BOTTOMLEFT", ox, -(pad + EDIT_ROW) * u + oy - out)
     elseif side == "TOP" then
-        bar:SetPoint("BOTTOMLEFT", top, "TOPLEFT", ox, pad * u + oy)
+        bar:SetPoint("BOTTOMLEFT", top, "TOPLEFT", ox, pad * u + oy + out)
     elseif side == "LEFT" then
         local off = self:LeftBase() + (self:RailWidth() > 0 and 0 or SideButtonsWidth())
-        bar:SetPoint("TOPRIGHT", cf, "TOPLEFT", -(pad + off) * u + ox, oy)
+        bar:SetPoint("TOPRIGHT", cf, "TOPLEFT", -(pad + off) * u + ox - out, oy)
     else
-        bar:SetPoint("TOPLEFT", cf, "TOPRIGHT", pad * u + ox, oy)
+        bar:SetPoint("TOPLEFT", cf, "TOPRIGHT", pad * u + ox + out, oy)
     end
     return true
 end
@@ -702,7 +730,7 @@ function Box:OnInit()
     local cf = _G.ChatFrame1
     if cf then
         local resize = Debounced(function()
-            if Box:DockSide() and ns.Bar and ns.Bar.Refresh then ns.Bar:Refresh() end
+            if (Box:DockSide() or Box:DockSideFor("tools")) and ns.Bar and ns.Bar.Refresh then ns.Bar:Refresh() end
         end, 0.15)
         cf:HookScript("OnSizeChanged", resize)
         hooksecurefunc(cf, "SetScale", function() Box:Anchor() end)

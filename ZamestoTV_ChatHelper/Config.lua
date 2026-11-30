@@ -8,8 +8,8 @@ local win, content
 local pages, order, navs = {}, {}, {}
 local current
 
-local KEYS = { appearance = true, bar = true, chatbox = true, effects = true, looks = true, messenger = true, chat = true, spam = true, fonts = true, general = true, profiles = true, automation = true }
-local MIN_W, MIN_H, MAX_W, MAX_H = 640, 460, 1200, 900
+local KEYS = { appearance = true, bar = true, chatbox = true, effects = true, looks = true, messenger = true, chat = true, spam = true, fonts = true, general = true, profiles = true, automation = true, barlayout = true, invites = true }
+local MIN_W, MIN_H, MAX_W, MAX_H = 640, 520, 1200, 900
 
 ---------------------------------------------------------------------------
 -- Page helpers. Columns are anchored on both sides, so every page
@@ -290,6 +290,72 @@ end
 
 
 ---------------------------------------------------------------------------
+-- Bar layout: where the channel buttons and the functional buttons sit
+---------------------------------------------------------------------------
+local function BuildBarLayout()
+    local p = NewPage("barlayout", "Bar Layout", "Bar Layout", "Where the channel buttons and the functional buttons are placed.")
+    local o = ns.db.chatbox
+    local bar = ns.db.bar
+    local tools = bar.tools
+    local function reanchor()
+        if ns.Bar and ns.Bar.frame then ns.Bar:ApplyPosition() end
+        ns.Chatbox:UpdateDock()
+    end
+    local SIDES = {
+        { text = "Detached (free-floating)", value = "NONE" },
+        { text = "Inside the chatbox: top", value = "TOP" },
+        { text = "Inside the chatbox: bottom", value = "BOTTOM" },
+        { text = "Inside the chatbox: left", value = "LEFT" },
+        { text = "Inside the chatbox: right", value = "RIGHT" },
+    }
+
+    -- channel buttons ------------------------------------------------------------------
+    Header(p, "Channel buttons")
+    Label(p, "L", "Placement")
+    Put(p, "L", UI.Dropdown(p, 100, SIDES, function() return o.dock end,
+        function(v) ns.Chatbox:SetDock(v) end), 8)
+    Note(p, "L", "Docked, the bar wraps to the chat window's size and uses the chatbox as its background. Move it with the sliders or with the reposition button.", 64)
+    Put(p, "R", UI.Slider(p, "Docked bar: horizontal offset", -300, 300, 1, function() return o.dockX or 0 end,
+        function(v) o.dockX = v; reanchor() end, nil, 100), 6)
+    Put(p, "R", UI.Slider(p, "Docked bar: vertical offset", -300, 300, 1, function() return o.dockY or 0 end,
+        function(v) o.dockY = v; reanchor() end, nil, 100), 8)
+    Put(p, "R", UI.Button(p, "Reposition the bar (drag)", 170, 26, function() ns.Bar:SetMoveMode(true) end), 6)
+    Put(p, "R", UI.Button(p, "Reset offset", 170, 26, function()
+        o.dockX, o.dockY = 0, 0
+        reanchor()
+    end), 4)
+    Sync(p)
+
+    -- functional buttons ------------------------------------------------------------------
+    Header(p, "Functional buttons (pull timer, ready check, roll, copy, ...)")
+    Label(p, "L", "Functional buttons")
+    Put(p, "L", UI.Dropdown(p, 100, {
+        { text = "Together with the channel buttons", value = "WITH" },
+        { text = "Hidden (only the channel buttons)", value = "OFF" },
+        { text = "Separate group (placement below)", value = "SEPARATE" },
+    }, function() return bar.toolsMode or "WITH" end, function(v)
+        bar.toolsMode = v
+        ns.Chatbox:Apply()
+    end), 10)
+    Label(p, "L", "Placement of the separate group")
+    Put(p, "L", UI.Dropdown(p, 100, SIDES, function() return tools.side or "NONE" end, function(v)
+        tools.side = v
+        ns.Chatbox:Apply()
+    end), 8)
+    Check(p, "L", "Horizontal when detached", tools, "horizontal", function() ns.Bar:Refresh() end)
+
+    Put(p, "R", UI.Slider(p, "Separate group: horizontal offset", -300, 300, 1, function() return tools.x or 0 end,
+        function(v) tools.x = v; reanchor() end, nil, 100), 6)
+    Put(p, "R", UI.Slider(p, "Separate group: vertical offset", -300, 300, 1, function() return tools.y or 0 end,
+        function(v) tools.y = v; reanchor() end, nil, 100), 8)
+    Put(p, "R", UI.Button(p, "Reset offset", 170, 26, function()
+        tools.x, tools.y = 0, 0
+        reanchor()
+    end), 4)
+    Note(p, "R", "Offsets apply while the group is docked in the chatbox. Detached, drag it in reposition mode.", 40)
+end
+
+---------------------------------------------------------------------------
 -- Chatbox (frame skin + chat bar placement)
 ---------------------------------------------------------------------------
 local function BuildChatbox()
@@ -378,7 +444,7 @@ local function BuildChatbox()
 end
 
 local function BuildEffects()
-    local p = NewPage("effects", "Effects & Panel", "Effects & Panel", "Border glow, the left panel with emoji and online counts, and where the chat bar sits.")
+    local p = NewPage("effects", "Effects & Panel", "Effects & Panel", "Border glow, and the left panel with emoji and online counts.")
     local o = ns.db.chatbox
     local paint = function() ns.Chatbox:Paint() end
     local apply = function() ns.Chatbox:Apply() end
@@ -422,27 +488,6 @@ local function BuildEffects()
         "Only shown while you are in a guild.")
     Sync(p)
 
-    Header(p, "Chat bar placement")
-    Label(p, "L", "Chat bar")
-    Put(p, "L", UI.Dropdown(p, 100, {
-        { text = "Detached (free-floating)", value = "NONE" },
-        { text = "Inside the chatbox: top", value = "TOP" },
-        { text = "Inside the chatbox: bottom", value = "BOTTOM" },
-        { text = "Inside the chatbox: left", value = "LEFT" },
-        { text = "Inside the chatbox: right", value = "RIGHT" },
-    }, function() return o.dock end, function(v) ns.Chatbox:SetDock(v) end), 8)
-    Note(p, "L", "Docked, the bar wraps to the chat window's size and uses the chatbox as its background. Move it with the sliders or with the reposition button.", 64)
-
-    local function moved() if ns.Chatbox:DockSide() then ns.Chatbox:AnchorBar(ns.Bar.frame) end end
-    Put(p, "R", UI.Slider(p, "Docked bar: horizontal offset", -300, 300, 1, function() return o.dockX or 0 end,
-        function(v) o.dockX = v; moved() end, nil, 100), 6)
-    Put(p, "R", UI.Slider(p, "Docked bar: vertical offset", -300, 300, 1, function() return o.dockY or 0 end,
-        function(v) o.dockY = v; moved() end, nil, 100), 8)
-    Put(p, "R", UI.Button(p, "Reposition the bar (drag)", 170, 26, function() ns.Bar:SetMoveMode(true) end), 6)
-    Put(p, "R", UI.Button(p, "Reset offset", 170, 26, function()
-        o.dockX, o.dockY = 0, 0
-        moved()
-    end), 4)
 end
 
 ---------------------------------------------------------------------------
@@ -583,7 +628,7 @@ end
 -- Alerts, auto-reply, group invitations
 ---------------------------------------------------------------------------
 local function BuildAutomation()
-    local p = NewPage("automation", "Alerts & Auto", "Alerts & Auto", "Sound alerts for chosen people, an automatic reply and automatic group invitations.")
+    local p = NewPage("automation", "Alerts & Auto", "Alerts & Auto", "Sound alerts for chosen people and an automatic reply.")
     local o = ns.db.messenger
     local al, ar = o.alert, o.autoReply
     local auto = ns.db.automation
@@ -614,11 +659,51 @@ local function BuildAutomation()
         function() return ar.cooldown end, function(v) ar.cooldown = v end, nil, 100), 4)
     Sync(p)
 
-    -- group invitations ---------------------------------------------------------------------
-    Header(p, "Group invitations")
-    Check(p, "L", "Accept invitations from Battle.net friends", auto, "acceptBN")
-    Check(p, "L", "Accept invitations from in-game friends", auto, "acceptFriends")
-    Note(p, "R", "Invitations from these friends are accepted the moment they arrive. Everyone else still gets the normal invitation window.", 56)
+end
+
+---------------------------------------------------------------------------
+-- Group invitations: friends, a list, and trusted players
+---------------------------------------------------------------------------
+local function BuildInvites()
+    local p = NewPage("invites", "Invitations", "Invitations", "Accept party and raid invitations automatically from friends, a list, or players you trust.")
+    local a = ns.db.automation
+    local Auto = ns.Automation
+    local count
+
+    Put(p, "L", UI.Header(p, "Friends", 100), 8)
+    Check(p, "L", "Accept invitations from Battle.net friends", a, "acceptBN", nil, "Battle.net friends",
+        "A friend who appears offline on Battle.net cannot be recognized by the game. Put their characters on the list instead.")
+    Check(p, "L", "Accept invitations from in-game friends", a, "acceptFriends")
+
+    Put(p, "L", UI.Header(p, "Trusted players", 100), 8)
+    Check(p, "L", "Learn trusted players", a, "learn", nil, "Learn trusted players",
+        "When you accept an invitation from the same player several times yourself, they become trusted and later invitations are accepted automatically.")
+    Put(p, "L", UI.Slider(p, "Trusted after this many accepted invitations", 1, 10, 1,
+        function() return a.learnAfter end, function(v) a.learnAfter = v end, nil, 100), 6)
+
+    count = UI.Text(p, 11, C.muted)
+    count:SetHeight(18)
+    count.Refresh = function(self) self:SetText(string.format(T("Trusted players learned: %d"), Auto:TrustedCount())) end
+    Put(p, "L", count, 4)
+    Put(p, "L", UI.Button(p, "Show trusted players", 160, 26, function() Auto:PrintTrusted() end), 4)
+    Put(p, "L", UI.Button(p, "Forget all trusted players", 160, 26, function()
+        StaticPopup_Show("ZTVCHAT_CONFIRM", T("Forget all trusted players?"), nil, function()
+            Auto:ClearTrusted()
+            count:Refresh()
+        end)
+    end), 4)
+
+    Put(p, "R", UI.Header(p, "Always accept these players", 100), 8)
+    Check(p, "R", "Accept invitations from the list below", a, "acceptListed")
+    Label(p, "R", "Character-Realm, one per line")
+    local list = UI.MultiEdit(p, 100, 110, function(text) a.list = text; Auto:RebuildList() end)
+    list.Refresh = function(self) self:SetValue(a.list) end
+    Put(p, "R", list, 6)
+    Put(p, "R", UI.Button(p, "Add my target", 140, 26, function()
+        Auto:AddTarget()
+        list:SetValue(a.list)
+    end), 4)
+    Note(p, "R", "Without a realm (just \"Name\") the player is accepted from any realm. You can also use /ztvtrust add Name-Realm.", 56)
 end
 
 ---------------------------------------------------------------------------
@@ -943,11 +1028,13 @@ function Config:Build()
 
     BuildAppearance()
     BuildBar()
+    BuildBarLayout()
     BuildChatbox()
     BuildEffects()
     BuildLooks()
     BuildMessenger()
     BuildAutomation()
+    BuildInvites()
     BuildChat()
     BuildSpam()
     BuildFonts()
@@ -957,7 +1044,7 @@ function Config:Build()
     for i, entry in ipairs(order) do
         local nb = CreateFrame("Button", nil, side)
         nb:SetSize(168, 32)
-        nb:SetPoint("TOPLEFT", 1, -76 - (i - 1) * 30)
+        nb:SetPoint("TOPLEFT", 1, -76 - (i - 1) * 29)
         nb.key = entry.key
         nb.bg = nb:CreateTexture(nil, "BACKGROUND")
         nb.bg:SetAllPoints()

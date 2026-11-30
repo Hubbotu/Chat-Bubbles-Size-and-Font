@@ -36,6 +36,17 @@ Bar.styles = {
     { id = "SLAB",     name = "Slab (neon, angular)", slice = "slab",     fill = "color", text = "long", textColor = "white", rim = "color", corner = 8 },
     { id = "BLOCK",    name = "Block (blocky)",       slice = "block",    fill = "color", text = "long", corner = 6 },
     { id = "GLASSBAR", name = "Glass bar",            slice = "glassbar", fill = "color", text = "long", textColor = "white", corner = 8 },
+    -- ten more, after common app UI families (each has its own texture pair)
+    { id = "MATERIAL", name = "Material (elevated)",       slice = "material", fill = "color", text = "long", corner = 10 },
+    { id = "IOS",      name = "iOS tinted capsule",        slice = "ios",      fill = "color", text = "long", corner = "half", textColor = "color" },
+    { id = "NEU",      name = "Neumorphic (soft)",         slice = "neu",      fill = "color", text = "long", corner = 14 },
+    { id = "LIP3D",    name = "3D lip (Duolingo-style)",   slice = "d3",       fill = "color", text = "long", corner = 12 },
+    { id = "CLAY",     name = "Clay (soft toy)",           slice = "clay",     fill = "color", text = "long", corner = 14 },
+    { id = "FLUENT",   name = "Fluent (flat + underline)", slice = "fluent",   fill = "color", text = "long", corner = 4, textColor = "white", rim = "color" },
+    { id = "BUBBLE",   name = "Chat bubble",               slice = "bubble",   fill = "color", text = "long", corner = 12 },
+    { id = "SQUIRCLE", name = "App icon (squircle)",       slice = "squircle", fill = "color", text = "short", corner = 16, gloss = true },
+    { id = "PAD",      name = "Controller buttons",        art = "face",       fill = "color", text = "short" },
+    { id = "HANDHELD", name = "Retro handheld",            art = "gb",         fill = "color", text = "short" },
 }
 local styleByID = {}
 for _, s in ipairs(Bar.styles) do styleByID[s.id] = s end
@@ -472,6 +483,20 @@ end
 ---------------------------------------------------------------------------
 -- Layout (buttons can have different widths for the text styles)
 ---------------------------------------------------------------------------
+-- Functional buttons (pull timer, ready check, roll, copy ...) can sit with the channel
+-- buttons ("WITH"), be switched off ("OFF") or form a separate group ("SEPARATE").
+local function ToolsMode() return ns.db.bar.toolsMode or "WITH" end
+Bar.ToolsMode = ToolsMode
+
+local function Belongs(def, which)
+    if def.group == "tools" then
+        local mode = ToolsMode()
+        if mode == "OFF" then return false end
+        return (mode == "SEPARATE") == (which == "tools")
+    end
+    return which == "main"
+end
+
 local function IsEnabled(def)
     if ns.db.bar.hidden[def.toggle or def.id] then return false end
     if def.avail and not def.avail() then return false end
@@ -502,16 +527,16 @@ function Bar:RefreshActive()
     end
 end
 
-function Bar:Layout()
+function Bar:LayoutFrame(f, which)
     local o = ns.db.bar
+    local cfg = (which == "tools") and o.tools or o
     local size, gap = o.size, o.spacing
-    local perLine = math.max(1, o.perLine)
-    local f = self.frame
+    local perLine = math.max(1, cfg.perLine or o.perLine)
 
     -- Docked inside the chatbox: the side decides the direction and the
     -- chat window's size decides where the lines wrap.
-    local side = ns.Chatbox and ns.Chatbox:DockSide()
-    local horizontal = o.horizontal
+    local side = ns.Chatbox and ns.Chatbox:DockSideFor(which)
+    local horizontal = cfg.horizontal
     local availW, availH
     if side then
         horizontal = (side == "TOP" or side == "BOTTOM")
@@ -519,15 +544,12 @@ function Bar:Layout()
         availW, availH = (cw or 400) - PAD * 2, (ch or 200) - PAD * 2
     end
 
-    for _, def in ipairs(defs) do
-        if def.button then def.button:Hide() end
-    end
-
     -- Split the visible buttons into lines (rows if horizontal, columns if vertical).
     local lines, cur, lastGroup, curLen = {}, nil, nil, 0
     for _, def in ipairs(defs) do
-        if IsEnabled(def) then
+        if Belongs(def, which) and IsEnabled(def) then
             local b = def.button or CreateButton(def)
+            b:SetParent(f)
             StyleButton(b)
             local len = horizontal and b.natW or size
             local newLine
@@ -584,6 +606,19 @@ function Bar:Layout()
 
     if #lines == 0 then totalW, totalH = 40, 10 end
     f:SetSize(totalW + PAD * 2, totalH + PAD * 2)
+end
+
+function Bar:Layout()
+    for _, def in ipairs(defs) do
+        if def.button then def.button:Hide() end
+    end
+    self:LayoutFrame(self.frame, "main")
+    local tf = self.toolsFrame
+    if tf then
+        local on = ToolsMode() == "SEPARATE"
+        if on then self:LayoutFrame(tf, "tools") end
+        tf:SetShown(on and ns.db.bar.visible and true or false)
+    end
     self:RefreshActive()
     if ns.Chatbox then ns.Chatbox:UpdateDock() end
 end
@@ -591,15 +626,24 @@ end
 ---------------------------------------------------------------------------
 -- Frame styling, reposition mode
 ---------------------------------------------------------------------------
+local function Frames(self)
+    return { { "main", self.frame }, { "tools", self.toolsFrame } }
+end
+
 function Bar:StyleFrame()
-    local f, o, t = self.frame, ns.db.bar, ns.db.theme
+    local o, t = ns.db.bar, ns.db.theme
     local ar, ag, ab = ns:GetAccent()
-    local docked = ns.Chatbox and ns.Chatbox:DockSide()
-    f:SetBackdropColor(0.055, 0.058, 0.075, docked and 0 or t.bgAlpha)
-    -- the border only exists while the bar is being repositioned
-    f:SetBackdropBorderColor(ar, ag, ab, self.moveMode and 1 or 0)
-    f.mover.tex:SetColorTexture(ar, ag, ab, 0.18)
-    f:SetScale(o.scale)
+    for _, it in ipairs(Frames(self)) do
+        local which, f = it[1], it[2]
+        if f then
+            local docked = ns.Chatbox and ns.Chatbox:DockSideFor(which)
+            f:SetBackdropColor(0.055, 0.058, 0.075, docked and 0 or t.bgAlpha)
+            -- the border only exists while the bar is being repositioned
+            f:SetBackdropBorderColor(ar, ag, ab, self.moveMode and 1 or 0)
+            f.mover.tex:SetColorTexture(ar, ag, ab, 0.18)
+            f:SetScale(o.scale)
+        end
+    end
 end
 
 function Bar:Refresh()
@@ -615,7 +659,10 @@ function Bar:SetMoveMode(on)
         ns.db.bar.visible = true
         self:Refresh()
     end
-    self.frame.mover:SetShown(self.moveMode)
+    for _, it in ipairs(Frames(self)) do
+        local f = it[2]
+        if f then f.mover:SetShown(self.moveMode and f:IsShown()) end
+    end
     self:StyleFrame()
     if self.onMoveMode then self.onMoveMode(self.moveMode) end
     if self.moveMode then
@@ -623,29 +670,35 @@ function Bar:SetMoveMode(on)
     end
 end
 
-function Bar:SavePosition()
-    local point, _, rel, x, y = self.frame:GetPoint()
-    ns.db.bar.pos = { point = point, rel = rel, x = x, y = y }
+function Bar:SavePosition(which)
+    local f = (which == "tools") and self.toolsFrame or self.frame
+    local point, _, rel, x, y = f:GetPoint()
+    local pos = { point = point, rel = rel, x = x, y = y }
+    if which == "tools" then ns.db.bar.tools.pos = pos else ns.db.bar.pos = pos end
 end
 
 function Bar:ApplyPosition()
-    if ns.Chatbox and ns.Chatbox:DockSide() and ns.Chatbox:AnchorBar(self.frame) then return end
-    local p = ns.db.bar.pos
-    self.frame:ClearAllPoints()
-    self.frame:SetPoint(p.point or "CENTER", UIParent, p.rel or "CENTER", p.x or 0, p.y or 0)
+    for _, it in ipairs(Frames(self)) do
+        local which, f = it[1], it[2]
+        if f and not (ns.Chatbox and ns.Chatbox:DockSideFor(which) and ns.Chatbox:AnchorBar(f, which)) then
+            local p = (which == "tools") and ns.db.bar.tools.pos or ns.db.bar.pos
+            f:ClearAllPoints()
+            f:SetPoint(p.point or "CENTER", UIParent, p.rel or "CENTER", p.x or 0, p.y or 0)
+        end
+    end
 end
 
 function Bar:ResetPosition()
     ns.db.bar.pos = ns.DeepCopy(ns.defaults.bar.pos)
+    ns.db.bar.tools.pos = ns.DeepCopy(ns.defaults.bar.tools.pos)
     self:ApplyPosition()
 end
 
 ---------------------------------------------------------------------------
 -- Init
 ---------------------------------------------------------------------------
-function Bar:OnInit()
-    local f = CreateFrame("Frame", "ZamestoTVChatBar", UIParent, "BackdropTemplate")
-    self.frame = f
+local function MakeFrame(name, which)
+    local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
     f:SetSize(60, 60)
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -660,17 +713,18 @@ function Bar:OnInit()
     m.tex = m:CreateTexture(nil, "OVERLAY")
     m.tex:SetAllPoints()
     m:SetScript("OnDragStart", function(self)
-        if ns.Chatbox and ns.Chatbox:DockSide() then
+        if ns.Chatbox and ns.Chatbox:DockSideFor(which) then
             -- docked: dragging changes the offset inside the chatbox
-            local o = ns.db.chatbox
+            local store = (which == "tools") and ns.db.bar.tools or ns.db.chatbox
+            local kx, ky = (which == "tools") and "x" or "dockX", (which == "tools") and "y" or "dockY"
             local sx, sy = GetCursorPosition()
-            local x0, y0 = o.dockX or 0, o.dockY or 0
+            local x0, y0 = store[kx] or 0, store[ky] or 0
             self:SetScript("OnUpdate", function()
                 local k = ns.Chatbox.frame:GetEffectiveScale()
                 local nx, ny = GetCursorPosition()
-                o.dockX = math.max(-800, math.min(800, math.floor(x0 + (nx - sx) / k + 0.5)))
-                o.dockY = math.max(-800, math.min(800, math.floor(y0 + (ny - sy) / k + 0.5)))
-                ns.Chatbox:AnchorBar(f)
+                store[kx] = math.max(-800, math.min(800, math.floor(x0 + (nx - sx) / k + 0.5)))
+                store[ky] = math.max(-800, math.min(800, math.floor(y0 + (ny - sy) / k + 0.5)))
+                ns.Chatbox:AnchorBar(f, which)
             end)
             return
         end
@@ -682,16 +736,16 @@ function Bar:OnInit()
             return
         end
         f:StopMovingOrSizing()
-        Bar:SavePosition()
+        Bar:SavePosition(which)
     end)
     m:SetScript("OnMouseUp", function(_, btn)
         if btn == "RightButton" then Bar:SetMoveMode(false) end
     end)
     m:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Reposition mode", 1, 1, 1)
-        GameTooltip:AddLine("Drag to move", 0.7, 0.7, 0.75)
-        GameTooltip:AddLine("Right-click to finish", 0.7, 0.7, 0.75)
+        GameTooltip:SetText(T("Reposition mode"), 1, 1, 1)
+        GameTooltip:AddLine(T("Drag to move"), 0.7, 0.7, 0.75)
+        GameTooltip:AddLine(T("Right-click to finish"), 0.7, 0.7, 0.75)
         GameTooltip:Show()
     end)
     m:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -714,6 +768,13 @@ function Bar:OnInit()
         if math.abs(a - target) < 0.01 then a = target else a = a + (target - a) * math.min(1, dt * 10) end
         self:SetAlpha(a)
     end)
+    return f
+end
+
+function Bar:OnInit()
+    self.frame = MakeFrame("ZamestoTVChatBar", "main")
+    self.toolsFrame = MakeFrame("ZamestoTVChatTools", "tools")
+    self.toolsFrame:Hide()
 
     -- Availability changes
     UpdateChannelStates()
