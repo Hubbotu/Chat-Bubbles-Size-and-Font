@@ -142,6 +142,7 @@ ns.defaults = {
         hideInChat = true,        -- whispers are shown in the messenger instead of the chat window
         inChat = false,           -- ...or show them in the chat window as usual (history is kept either way)
         showAvatars = true,       -- avatars next to the messages
+        theme = "NIGHT",          -- NIGHT / FOREST / DAY
         alert = { enabled = false, names = "", sound = "SK:TELL_MESSAGE" },
         autoReply = { enabled = false, text = "", onlyAway = true, cooldown = 10, bnet = true },
         bnet = true,              -- include Battle.net whispers

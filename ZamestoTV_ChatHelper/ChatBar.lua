@@ -4,7 +4,7 @@ local Bar = ns:NewModule("Bar")
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local MASK = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMaskSmall"
-local SETTINGS_ICON = "Interface\\AddOns\\" .. ADDON .. "\\sett.tga"
+local SETTINGS_ICON = "Interface\\AddOns\\" .. ADDON .. "\\media\\ico_gear"
 local PAD = 6
 local ART = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 local T = ns.T

@@ -307,7 +307,7 @@ function Box:CreateSkin()
     f:SetFrameLevel(1)
     f:EnableMouse(false)
 
-    f.shadow = NewSlice(f, MEDIA .. "shadow", "BACKGROUND", -8, 0.375)
+    f.shadow = NewSlice(f, MEDIA .. "soft_shadow", "BACKGROUND", -8, 0.375)
     f.glow = NewSlice(f, MEDIA .. "glow", "BACKGROUND", -7, 0.375)
     f.glow:SetBlend("ADD")
     f.glow.noCenter = true

@@ -485,3 +485,15 @@ function UI.Swatch(parent, size, getColor, onChange)
     sw:Refresh()
     return sw
 end
+
+
+-- close "x" drawn as a texture; gives the button a .text object with SetTextColor like before
+function UI.CloseGlyph(btn, size)
+    local t = btn:CreateTexture(nil, "ARTWORK")
+    t:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\media\\ico_close")
+    t:SetSize(size or 14, size or 14)
+    t:SetPoint("CENTER")
+    local c = UI.C.muted
+    t:SetVertexColor(c[1], c[2], c[3])
+    btn.text = { SetTextColor = function(_, r, g, b) t:SetVertexColor(r, g, b) end }
+end

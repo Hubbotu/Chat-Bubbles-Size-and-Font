@@ -528,9 +528,8 @@ local function BuildLooks()
         "Removes class colors from player names in new messages.")
     Check(p, "L", "Class icons before names", o, "classIcons", nil, "Class icons",
         "Needs the class to be known: it is learned from the player's messages.")
-    Check(p, "L", "Class icons in circles", o, "classIconsRound", function()
-        if ns.Messenger then ns.Messenger:Refresh() end
-    end, "Class icons in circles", "Round icons in chat and in the messenger. Evokers keep the square icon in chat.")
+    Check(p, "L", "Class icons in circles", o, "classIconsRound", nil, "Class icons in circles",
+        "Round class icons in the chat lines. Evokers keep the standard icon.")
     Check(p, "L", "Item level in item links", o, "itemLevel", nil, "Item level in item links",
         "Shows the item level of linked weapons and armor: [Sword (489)]. Works once the game knows the item.")
     Check(p, "L", "Faction icons (Horde / Alliance)", o, "factionIcons", nil, "Faction icons",
@@ -612,8 +611,16 @@ local function BuildMessenger()
     end), 8)
     Check(p, "R", "Avatars next to messages", o, "showAvatars", function() ns.Messenger:Refresh() end)
     Put(p, "R", UI.Button(p, "Choose my avatar...", 150, 26, function()
-        ns.Avatars:Pick(o.myAvatar, function(id) o.myAvatar = id; ns.Messenger:Refresh() end)
+        ns.Avatars:Pick("me", function() ns.Messenger:Refresh() end)
     end), 4)
+    Label(p, "R", "Theme")
+    local themes = {}
+    for _, th in ipairs(ns.Messenger.themes) do themes[#themes + 1] = { text = th[2], value = th[1] } end
+    Put(p, "R", UI.Dropdown(p, 100, themes, function() return o.theme end, function(v)
+        o.theme = v
+        ns.Messenger:ApplyTheme()
+        ns.Messenger:Refresh()
+    end), 6)
     Sync(p)
 
     local info = UI.Text(p, 11, C.muted)
@@ -1064,9 +1071,7 @@ function Config:Build()
     local close = CreateFrame("Button", nil, win)
     close:SetSize(30, 30)
     close:SetPoint("TOPRIGHT", -8, -8)
-    close.text = UI.Text(close, 20, C.muted)
-    close.text:SetPoint("CENTER", 0, 1)
-    close.text:SetText("×")
+    UI.CloseGlyph(close, 16)
     close:SetScript("OnClick", function() win:Hide() end)
     close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 0.35, 0.35) end)
     close:SetScript("OnLeave", function(self) self.text:SetTextColor(unpack(C.muted)) end)
@@ -1117,10 +1122,10 @@ function Config:OnInit()
             ZamestoTVChatDB.migrated = true
             ReloadUI()
         end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
         preferredIndex = 3,
+        hideOnEscape = true,
+        whileDead = true,
+        timeout = 0,
     }
 
     StaticPopupDialogs["ZTVCHAT_CONFIRM"] = {
@@ -1128,10 +1133,10 @@ function Config:OnInit()
         button1 = YES,
         button2 = NO,
         OnAccept = function(_, data) if type(data) == "function" then data() end end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
         preferredIndex = 3,
+        hideOnEscape = true,
+        whileDead = true,
+        timeout = 0,
     }
 
     StaticPopupDialogs["ZTVCHAT_RELOAD"] = {
@@ -1139,10 +1144,10 @@ function Config:OnInit()
         button1 = YES,
         button2 = NO,
         OnAccept = function() ReloadUI() end,
-        timeout = 0,
-        whileDead = true,
-        hideOnEscape = true,
         preferredIndex = 3,
+        hideOnEscape = true,
+        whileDead = true,
+        timeout = 0,
     }
 
     SLASH_ZTVCONFIG1 = "/ztv"

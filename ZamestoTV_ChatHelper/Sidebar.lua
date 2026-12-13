@@ -255,7 +255,7 @@ local function FriendsTip(b)
                         local tag = a.battleTag and a.battleTag:match("^([^#]+)") or a.accountName or "?"
                         local where = (g.characterName and g.characterName ~= "") and g.characterName
                             or g.clientProgram or ""
-                        GameTooltip:AddDoubleLine("|cff4da6ff◆|r " .. tag, where, 1, 1, 1, 0.6, 0.6, 0.65)
+                        GameTooltip:AddDoubleLine("|cff4da6ff[BN]|r " .. tag, where, 1, 1, 1, 0.6, 0.6, 0.65)
                     end
                 end
             end

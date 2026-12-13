@@ -588,15 +588,29 @@ local function StripNameColors(text)
     end))
 end
 
-local CIRCLE_MISSING = { EVOKER = true } -- not on Blizzard's round icon sheet
+-- Class crests from the game's icon folder (Interface\\ICONS\\ClassIcon_<Class>)
+local CLASS_FILE = { DEATHKNIGHT = "DeathKnight", DEMONHUNTER = "DemonHunter" }
+function Box:ClassIconPath(class)
+    if type(class) ~= "string" or class == "" then return nil end
+    local name = CLASS_FILE[class] or (class:sub(1, 1):upper() .. class:sub(2):lower())
+    return "Interface\\ICONS\\ClassIcon_" .. name
+end
+
+-- Round option (chat lines only): Blizzard's round class sheet, cut with the usual class coordinates.
+-- The evoker is not on that sheet and keeps the crest.
+local CIRCLE_SHEET = "Interface\\TargetingFrame\\UI-Classes-Circles"
+local CIRCLE_MISSING = { EVOKER = true }
+
 local function ClassIcon(class, size, round)
-    local t = _G.CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
-    if not t then return "" end
-    local file = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
-    if round and not CIRCLE_MISSING[class] then file = "Interface\\TargetingFrame\\UI-Classes-Circles" end
-    return string.format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t ", file, size, size,
-        math.floor(t[1] * 256 + 0.5), math.floor(t[2] * 256 + 0.5),
-        math.floor(t[3] * 256 + 0.5), math.floor(t[4] * 256 + 0.5))
+    local t = round and not CIRCLE_MISSING[class] and _G.CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
+    if t then
+        return string.format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t ", CIRCLE_SHEET, size, size,
+            math.floor(t[1] * 256 + 0.5), math.floor(t[2] * 256 + 0.5),
+            math.floor(t[3] * 256 + 0.5), math.floor(t[4] * 256 + 0.5))
+    end
+    local path = Box:ClassIconPath(class)
+    if not path then return "" end
+    return string.format("|T%s:%d:%d|t ", path, size, size)
 end
 
 local function FactionIcon(faction, size)

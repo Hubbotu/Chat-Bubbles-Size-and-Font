@@ -232,11 +232,20 @@ local function BuildMenu()
     menu.empty:SetText(T("You are not in any channel."))
     menu.empty:Hide()
 
-    local legend = UI.Text(menu, 10, C.muted)
-    legend:SetPoint("BOTTOMLEFT", 12, 8)
-    legend:SetPoint("BOTTOMRIGHT", -12, 8)
-    legend:SetJustifyH("LEFT")
-    legend:SetText("|cff4de673●|r " .. T("shown") .. "   |cffffa633●|r " .. T("hidden in chat"))
+    -- legend: two coloured dots with labels
+    local function Dot(x, r, g, bl, label)
+        local d = menu:CreateTexture(nil, "ARTWORK")
+        d:SetTexture(MEDIA .. "circle")
+        d:SetSize(9, 9)
+        d:SetPoint("BOTTOMLEFT", x, 10)
+        d:SetVertexColor(r, g, bl)
+        local t = UI.Text(menu, 10, C.muted)
+        t:SetPoint("LEFT", d, "RIGHT", 5, 0)
+        t:SetText(label)
+        return t:GetStringWidth()
+    end
+    local w = Dot(12, 0.3, 0.95, 0.45, T("shown"))
+    Dot(12 + 9 + 5 + w + 16, 1, 0.65, 0.2, T("hidden in chat"))
 end
 
 function Bar:ToggleChannelMenu(anchor)
